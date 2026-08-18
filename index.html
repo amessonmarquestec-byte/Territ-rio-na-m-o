@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inteligência Territorial — Painel de Campanha</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">IT</span>
+      <div class="brand-text">
+        <strong>Inteligência Territorial</strong>
+        <small>Planejamento de campanha · base geográfica municipal</small>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <input id="global-search" type="text" placeholder="Pesquisar bairro, logradouro ou código..." autocomplete="off" />
+      <div id="search-results" class="search-results hidden"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-layers-toggle" class="icon-btn mobile-only" title="Camadas">☰</button>
+      <button id="btn-measure" class="icon-btn" title="Medir distância">📏</button>
+      <button id="btn-attr-table" class="icon-btn" title="Tabela de atributos">▦</button>
+      <button id="btn-export" class="icon-btn" title="Exportar mapa e dados">⬇</button>
+    </div>
+  </header>
+
+  <div class="body-grid">
+
+    <!-- LEFT: LAYER PANEL -->
+    <aside class="panel panel-left" id="layer-panel">
+      <div class="panel-header">
+        <h2>Camadas</h2>
+        <button class="icon-btn mobile-only panel-close" data-close-panel="layer-panel">✕</button>
+      </div>
+      <div class="panel-scroll" id="layer-list"></div>
+
+      <div class="panel-header panel-header-secondary">
+        <h2>Indicadores</h2>
+      </div>
+      <div class="panel-scroll indicators" id="indicators-box">
+        <div class="indicator-card">
+          <span class="indicator-label">Bairros carregados</span>
+          <span class="indicator-value" id="ind-bairros">–</span>
+        </div>
+        <div class="indicator-card">
+          <span class="indicator-label">População total</span>
+          <span class="indicator-value" id="ind-pop">–</span>
+        </div>
+        <div class="indicator-card">
+          <span class="indicator-label">Logradouros</span>
+          <span class="indicator-value" id="ind-logr">–</span>
+        </div>
+        <div class="indicator-card muted">
+          <span class="indicator-label">Dados eleitorais</span>
+          <span class="indicator-value">Aguardando importação</span>
+        </div>
+      </div>
+
+      <div class="panel-header panel-header-secondary">
+        <h2>Dados eleitorais</h2>
+      </div>
+      <div class="panel-scroll">
+        <button id="btn-import" class="btn-primary full">Importar CSV / XLSX</button>
+        <input type="file" id="file-import" accept=".csv,.xlsx,.xls" class="hidden-input" />
+        <p class="hint">Associe uma planilha aos bairros para habilitar mapas coropléticos eleitorais, ranking e metas.</p>
+      </div>
+    </aside>
+
+    <!-- CENTER: MAP -->
+    <main class="map-wrap">
+      <div id="map"></div>
+
+      <div class="basemap-control">
+        <button id="btn-basemap" class="icon-btn map-float-btn" title="Mapa-base">🗺️</button>
+        <div id="basemap-panel" class="basemap-panel hidden">
+          <div class="basemap-item" data-basemap="light">
+            <span class="basemap-swatch swatch-light"></span> Claro
+          </div>
+          <div class="basemap-item" data-basemap="streets">
+            <span class="basemap-swatch swatch-streets"></span> Ruas (OSM)
+          </div>
+          <div class="basemap-item active" data-basemap="satellite">
+            <span class="basemap-swatch swatch-satellite"></span> Satélite
+          </div>
+          <div class="basemap-item" data-basemap="dark">
+            <span class="basemap-swatch swatch-dark"></span> Escuro
+          </div>
+          <div class="basemap-item" data-basemap="none">
+            <span class="basemap-swatch swatch-none"></span> Nenhum
+          </div>
+        </div>
+      </div>
+
+      <div id="legend-box" class="legend-box hidden">
+        <div class="legend-title" id="legend-title">Legenda</div>
+        <div class="legend-body" id="legend-body"></div>
+      </div>
+
+      <div id="measure-box" class="measure-box hidden">
+        <span id="measure-value">0 m</span>
+        <button id="measure-clear">Limpar</button>
+      </div>
+    </main>
+
+    <!-- RIGHT: DETAILS / RANKING -->
+    <aside class="panel panel-right" id="detail-panel">
+      <div class="panel-header">
+        <h2 id="detail-title">Ficha territorial</h2>
+        <button class="icon-btn mobile-only panel-close" data-close-panel="detail-panel">✕</button>
+      </div>
+      <div class="panel-scroll" id="detail-body">
+        <p class="empty-state">Clique em um bairro no mapa para ver os detalhes, ou use a busca acima.</p>
+      </div>
+    </aside>
+
+  </div>
+
+  <div id="panel-backdrop" class="panel-backdrop hidden"></div>
+</div>
+
+<!-- ATTRIBUTE TABLE MODAL -->
+<div id="attr-modal" class="modal hidden">
+  <div class="modal-inner">
+    <div class="modal-header">
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-layer="bairros">Bairros</button>
+        <button class="modal-tab" data-layer="logradouros">Logradouros</button>
+      </div>
+      <div class="modal-header-actions">
+        <input id="attr-filter" type="text" placeholder="Filtrar tabela..." />
+        <button id="attr-close" class="icon-btn">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <table id="attr-table"><thead></thead><tbody></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- SYMBOLOGY MODAL -->
+<div id="symb-modal" class="modal hidden">
+  <div class="modal-inner modal-narrow">
+    <div class="modal-header">
+      <strong id="symb-title">Simbologia</strong>
+      <button id="symb-close" class="icon-btn">✕</button>
+    </div>
+    <div class="modal-body symb-body" id="symb-body"></div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div id="export-modal" class="modal hidden">
+  <div class="modal-inner modal-narrow modal-export">
+    <div class="modal-header">
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-export-tab="map">Mapa (PDF/PNG)</button>
+        <button class="modal-tab" data-export-tab="data">Dados</button>
+      </div>
+      <button id="export-close" class="icon-btn">✕</button>
+    </div>
+    <div class="modal-body symb-body">
+
+      <div id="export-tab-map">
+        <div class="field-group">
+          <label>Título</label>
+          <input type="text" id="exp-title" value="Análise Territorial de Desempenho" />
+        </div>
+        <div class="field-group">
+          <label>Subtítulo</label>
+          <input type="text" id="exp-subtitle" value="Distribuição espacial por bairro" />
+        </div>
+        <div class="field-group">
+          <label>Fonte dos dados</label>
+          <input type="text" id="exp-source" value="Fonte: Prefeitura Municipal de Arapiraca — base territorial e censitária" />
+        </div>
+
+        <div class="two-col">
+          <div class="field-group">
+            <label>Tamanho</label>
+            <select id="exp-size">
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Orientação</label>
+            <select id="exp-orientation">
+              <option value="paisagem">Paisagem</option>
+              <option value="retrato">Retrato</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="check-row">
+          <label><input type="checkbox" id="exp-legend" checked> Legenda</label>
+          <label><input type="checkbox" id="exp-north" checked> Norte</label>
+          <label><input type="checkbox" id="exp-scale" checked> Escala</label>
+        </div>
+
+        <p class="hint">A exportação usa o enquadramento atual do mapa — ajuste zoom e posição antes de gerar.</p>
+
+        <div class="export-btn-row">
+          <button class="btn-primary" id="exp-gen-pdf">Gerar PDF</button>
+          <button class="btn-secondary" id="exp-gen-png">Baixar PNG</button>
+        </div>
+      </div>
+
+      <div id="export-tab-data" style="display:none">
+        <div class="field-group">
+          <label>Camada</label>
+          <select id="exp-data-layer">
+            <option value="bairros">Bairros</option>
+            <option value="logradouros">Logradouros</option>
+          </select>
+        </div>
+        <p class="hint">GeoJSON preserva as geometrias e todos os atributos, inclusive campos eleitorais importados. CSV/XLSX exportam apenas a tabela de atributos.</p>
+        <div class="export-btn-row">
+          <button class="btn-secondary" id="exp-geojson">GeoJSON</button>
+          <button class="btn-secondary" id="exp-csv">CSV</button>
+          <button class="btn-secondary" id="exp-xlsx">XLSX</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- Dados embutidos como variáveis globais: evita fetch()/CORS ao abrir via duplo-clique (file://) -->
+<script src="data/bairros.js"></script>
+<script src="data/logradouros.js"></script>
+
+<!-- Módulos da aplicação (scripts clássicos, em ordem de dependência) -->
+<script src="js/state.js"></script>
+<script src="js/symbology.js"></script>
+<script src="js/mapModule.js"></script>
+<script src="js/basemapControl.js"></script>
+<script src="js/legend.js"></script>
+<script src="js/detailPanel.js"></script>
+<script src="js/attributeTable.js"></script>
+<script src="js/symbologyPanel.js"></script>
+<script src="js/layerPanel.js"></script>
+<script src="js/search.js"></script>
+<script src="js/measure.js"></script>
+<script src="js/dataImport.js"></script>
+<script src="js/printExport.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>
